@@ -1,0 +1,164 @@
+name: enterprise-agent-platform
+
+x-platform-env: &platform-env
+  AGENT_PLATFORM_ENVIRONMENT: local
+  AGENT_PLATFORM_DATABASE_URL: postgresql+asyncpg://platform:platform@postgres:5432/agent_platform
+  AGENT_PLATFORM_DATABASE_POOL_SIZE: "50"
+  AGENT_PLATFORM_DATABASE_MAX_OVERFLOW: "30"
+  AGENT_PLATFORM_REDIS_URL: redis://redis:6379/0
+  AGENT_PLATFORM_JWT_SECRET: development-only-change-me-at-deploy
+  AGENT_PLATFORM_OTEL_ENDPOINT: http://otel-collector:4318
+  AGENT_PLATFORM_REVIEW_AGENT_URL: http://remote-review-agent:8200
+
+x-platform-service: &platform-service
+  build: .
+  environment: *platform-env
+  restart: unless-stopped
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  migrate:
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    environment: *platform-env
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *platform-service
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    <<: *platform-service
+    command: ["python", "-m", "agent_platform.workers.app"]
+    healthcheck:
+      disable: true
+
+  postgres:
+    image: postgres:17.6-alpine
+    command: ["postgres", "-c", "synchronous_commit=off", "-c", "max_connections=200"]
+    environment:
+      POSTGRES_DB: agent_platform
+      POSTGRES_USER: platform
+      POSTGRES_PASSWORD: platform
+    ports: ["5432:5432"]
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U platform -d agent_platform"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7.4.2-alpine
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
+    ports: ["6379:6379"]
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mcp-observability:
+    <<: *platform-service
+    command: ["python", "services/mcp-observability/server.py"]
+    environment:
+      <<: *platform-env
+      PORT: "8101"
+    ports: ["8101:8101"]
+    healthcheck: {disable: true}
+
+  mcp-deployments:
+    <<: *platform-service
+    command: ["python", "services/mcp-deployments/server.py"]
+    environment:
+      <<: *platform-env
+      PORT: "8102"
+    ports: ["8102:8102"]
+    healthcheck: {disable: true}
+
+  mcp-knowledge:
+    <<: *platform-service
+    command: ["python", "services/mcp-knowledge/server.py"]
+    environment:
+      <<: *platform-env
+      PORT: "8103"
+    ports: ["8103:8103"]
+    healthcheck: {disable: true}
+
+  remote-review-agent:
+    <<: *platform-service
+    command: ["uvicorn", "app:app", "--app-dir", "services/remote-review-agent", "--host", "0.0.0.0", "--port", "8200"]
+    environment:
+      <<: *platform-env
+      PUBLIC_URL: http://remote-review-agent:8200
+    ports: ["8200:8200"]
+    healthcheck: {disable: true}
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.139.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes: ["./observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro"]
+    ports: ["4317:4317", "4318:4318", "9464:9464"]
+    depends_on: [jaeger]
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.65.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports: ["16686:16686"]
+
+  prometheus:
+    image: prom/prometheus:v3.4.2
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus"]
+    volumes:
+      - ./observability/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alert-rules.yaml:/etc/prometheus/alert-rules.yaml:ro
+      - prometheus-data:/prometheus
+    ports: ["9090:9090"]
+    depends_on: [api, otel-collector]
+
+  grafana:
+    image: grafana/grafana:12.0.2
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+
+  k6:
+    image: grafana/k6:1.0.0
+    profiles: ["performance"]
+    environment:
+      BASE_URL: http://api:8000
+    volumes:
+      - ./tests/performance:/scripts:ro
+    command: ["run", "/scripts/k6.js"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  redis-data:
+  prometheus-data:
+  grafana-data:

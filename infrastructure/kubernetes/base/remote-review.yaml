@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: remote-review-agent}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app.kubernetes.io/component: remote-review-agent}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: agent-platform, app.kubernetes.io/component: remote-review-agent}}
+    spec:
+      serviceAccountName: agent-platform
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: review
+          image: agent-platform
+          command: [uvicorn, app:app, --app-dir, services/remote-review-agent, --host, 0.0.0.0, --port, "8200"]
+          envFrom: [{secretRef: {name: agent-platform-runtime}}]
+          ports: [{name: http, containerPort: 8200}]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: 500m, memory: 512Mi}}
+          readinessProbe: {httpGet: {path: /.well-known/agent-card.json, port: http}, initialDelaySeconds: 5}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: remote-review-agent}
+spec:
+  selector: {app.kubernetes.io/component: remote-review-agent}
+  ports: [{name: http, port: 8200, targetPort: http}]
+

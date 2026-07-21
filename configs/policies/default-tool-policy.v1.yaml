@@ -1,0 +1,9 @@
+api_version: platform.ai/v1
+kind: Policy
+metadata: {name: default-tool-policy, version: 1.0.0}
+spec:
+  default: deny
+  allow:
+    - {roles: [operator, platform_admin, service_agent], tool_prefix: mcp., action: read}
+  obligations: [validate_arguments, redact_secrets, record_audit]
+

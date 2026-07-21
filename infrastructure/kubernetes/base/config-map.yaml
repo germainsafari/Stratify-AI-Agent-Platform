@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-platform
+data:
+  AGENT_PLATFORM_ENVIRONMENT: aws
+  AGENT_PLATFORM_ENABLE_BEDROCK: "true"
+  AGENT_PLATFORM_ENABLE_AGENTCORE: "false"
+  AGENT_PLATFORM_OTEL_ENDPOINT: http://adot-collector:4318
+  AGENT_PLATFORM_REVIEW_AGENT_URL: http://remote-review-agent:8200

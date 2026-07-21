@@ -1,0 +1,37 @@
+site_name: Enterprise Agent Platform
+theme:
+  name: material
+nav:
+  - Home: index.md
+  - Architecture: architecture.md
+  - Developer guide: developer-guide.md
+  - Agent authoring: agent-authoring.md
+  - Framework adapters: framework-adapters.md
+  - MCP integration: mcp.md
+  - A2A integration: a2a.md
+  - Observability: observability.md
+  - Operations: operations.md
+  - Security: security.md
+  - Deployment: deployment.md
+  - Progress ledger: progress.md
+  - Architecture decisions:
+      - Version deviations: adr/ADR-000-version-deviations.md
+      - Framework-neutral SDK: adr/ADR-001-framework-neutral-sdk.md
+      - Dual framework: adr/ADR-002-dual-framework.md
+      - Persistence: adr/ADR-003-persistence.md
+      - MCP trust boundary: adr/ADR-004-mcp-trust-boundary.md
+      - A2A authentication: adr/ADR-005-a2a-authentication.md
+      - Worker: adr/ADR-006-worker.md
+      - Approvals: adr/ADR-007-approvals.md
+      - Telemetry: adr/ADR-008-telemetry.md
+      - AgentCore: adr/ADR-009-agentcore.md
+  - Runbooks:
+      - Approval backlog: runbooks/approval-backlog.md
+      - Migration rollback: runbooks/database-migration-rollback.md
+      - Excessive cost: runbooks/excessive-cost.md
+      - Model errors: runbooks/high-model-error-rate.md
+      - MCP unavailable: runbooks/mcp-server-unavailable.md
+      - Queue backlog: runbooks/queue-backlog.md
+      - Remote agent unavailable: runbooks/remote-agent-unavailable.md
+      - Stuck run: runbooks/stuck-run.md
+      - Trace export failure: runbooks/trace-export-failure.md

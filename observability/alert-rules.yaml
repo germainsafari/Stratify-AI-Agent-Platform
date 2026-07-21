@@ -1,0 +1,14 @@
+groups:
+  - name: agent-platform
+    rules:
+      - alert: AgentPlatformApiDown
+        expr: up{job="agent-platform-api"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "Agent Platform API is unavailable"}
+      - alert: AgentPlatformPolicyDeniesSpike
+        expr: increase(agent_platform_policy_denies_total[5m]) > 20
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "Policy denies increased sharply"}
+

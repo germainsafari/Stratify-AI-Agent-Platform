@@ -1,0 +1,1 @@
+"""Declarative platform configuration."""

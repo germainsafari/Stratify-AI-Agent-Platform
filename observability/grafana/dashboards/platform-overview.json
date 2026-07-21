@@ -1,0 +1,14 @@
+{
+  "title": "Agent Platform Overview",
+  "uid": "agent-platform-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {"id": 1, "type": "stat", "title": "API requests", "targets": [{"expr": "sum(rate(agent_platform_requests_total[5m]))"}], "gridPos": {"h": 8, "w": 8, "x": 0, "y": 0}},
+    {"id": 2, "type": "stat", "title": "Active runs", "targets": [{"expr": "agent_platform_active_runs"}], "gridPos": {"h": 8, "w": 8, "x": 8, "y": 0}},
+    {"id": 3, "type": "gauge", "title": "Evaluation pass rate", "targets": [{"expr": "agent_platform_evaluation_pass_rate"}], "gridPos": {"h": 8, "w": 8, "x": 16, "y": 0}},
+    {"id": 4, "type": "timeseries", "title": "Tool calls", "targets": [{"expr": "sum by (tool, outcome) (rate(agent_platform_tool_calls_total[5m]))"}], "gridPos": {"h": 9, "w": 24, "x": 0, "y": 8}}
+  ]
+}
+

@@ -1,0 +1,11 @@
+region            = "eu-central-1"
+container_image   = "123456789012.dkr.ecr.eu-central-1.amazonaws.com/agent-platform@sha256:replace"
+adot_image        = "public.ecr.aws/aws-observability/aws-otel-collector@sha256:replace"
+database_password = "replace-with-a-secret-value"
+owner              = "platform-team"
+services_enabled   = false
+# For an external OIDC provider, set all four values and use RS256 or ES256.
+jwt_issuer          = "agent-platform-local"
+jwt_audience        = "agent-platform"
+jwt_algorithm       = "HS256"
+jwt_jwks_url        = ""

@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: agent-platform
+resources:
+  - namespace.yaml
+  - service-account.yaml
+  - config-map.yaml
+  - api.yaml
+  - worker.yaml
+  - mcp-services.yaml
+  - remote-review.yaml
+  - adot.yaml
+  - network-policy.yaml
+  - availability.yaml
+images:
+  - name: agent-platform
+    newName: 123456789012.dkr.ecr.eu-central-1.amazonaws.com/agent-platform
+    digest: sha256:replace-with-immutable-digest
+  - name: public.ecr.aws/aws-observability/aws-otel-collector
+    newName: public.ecr.aws/aws-observability/aws-otel-collector
+    digest: sha256:replace-with-reviewed-immutable-digest

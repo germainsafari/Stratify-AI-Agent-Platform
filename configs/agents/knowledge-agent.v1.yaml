@@ -1,0 +1,19 @@
+api_version: platform.ai/v1
+kind: Agent
+metadata:
+  name: knowledge-agent
+  version: 1.0.0
+  description: Retrieves approved runbooks and architecture facts.
+  labels: {domain: knowledge, risk: read-only}
+spec:
+  framework: langgraph
+  pattern: react
+  model: {provider: fake, model_id: deterministic-tool-model, temperature: 0, max_output_tokens: 1200}
+  prompt: {system_template: prompts/knowledge-system.jinja2, version: 1.0.0}
+  tools:
+    allow: [mcp.knowledge.search_runbooks, mcp.knowledge.get_runbook, mcp.knowledge.get_service_architecture]
+  limits: {max_steps: 8, max_model_calls: 6, max_tool_calls: 5, timeout_seconds: 60, max_input_tokens: 16000, max_output_tokens: 4000}
+  policies: [default-read-only, evidence-required]
+  output_schema: IncidentEvidenceBundle
+  observability: {trace_content: metadata_only, capture_tool_payloads: false}
+

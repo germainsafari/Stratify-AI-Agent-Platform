@@ -1,0 +1,31 @@
+api_version: platform.ai/v1
+kind: Workflow
+metadata:
+  name: incident-response-supervisor-strands
+  version: 1.0.0
+  description: Strands-normalized evidence-driven incident investigation.
+  labels: {domain: sre, framework: strands}
+spec:
+  framework: strands
+  pattern: supervisor
+  entrypoint: triage
+  state_schema: IncidentWorkflowState
+  nodes:
+    triage: {type: agent, ref: triage-agent@1.0.0}
+    collect-observability: {type: agent, ref: observability-agent@1.0.0}
+    inspect-deployments: {type: agent, ref: deployment-agent@1.0.0}
+    retrieve-knowledge: {type: agent, ref: knowledge-agent@1.0.0}
+    synthesize: {type: agent, ref: remediation-agent@1.0.0}
+    review: {type: agent, ref: review-agent@1.0.0}
+    approval: {type: approval_gate, policy: incident-approval-policy@1.0.0}
+  edges:
+    - {from: triage, to: [collect-observability, inspect-deployments, retrieve-knowledge], mode: parallel}
+    - {from: [collect-observability, inspect-deployments, retrieve-knowledge], to: synthesize, join: all}
+    - {from: synthesize, to: review}
+    - from: review
+      route:
+        expression: state.review.requires_human_approval
+        cases: {true: approval, false: end}
+    - {from: approval, to: end}
+  limits: {max_total_steps: 30, max_duration_seconds: 300, max_total_model_calls: 20, max_total_tool_calls: 20}
+

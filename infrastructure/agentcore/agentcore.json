@@ -1,0 +1,9 @@
+{
+  "name": "enterprise-incident-supervisor",
+  "entrypoint": "infrastructure/agentcore/entrypoint.py",
+  "runtime": "PYTHON_3_12",
+  "protocol": "HTTP",
+  "network_mode": "PUBLIC",
+  "observability": {"enabled": true}
+}
+

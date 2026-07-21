@@ -1,0 +1,18 @@
+api_version: platform.ai/v1
+kind: Agent
+metadata:
+  name: remediation-agent
+  version: 1.0.0
+  description: Produces bounded mitigation and verification plans.
+  labels: {domain: sre, risk: medium}
+spec:
+  framework: langgraph
+  pattern: sequential
+  model: {provider: fake, model_id: deterministic-remediation, temperature: 0, max_output_tokens: 1600}
+  prompt: {system_template: prompts/remediation-system.jinja2, version: 1.0.0}
+  tools: {allow: []}
+  limits: {max_steps: 4, max_model_calls: 3, max_tool_calls: 0, timeout_seconds: 60, max_input_tokens: 16000, max_output_tokens: 4000}
+  policies: [evidence-required, production-approval]
+  output_schema: RemediationPlan
+  observability: {trace_content: metadata_only, capture_tool_payloads: false}
+

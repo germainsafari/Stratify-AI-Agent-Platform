@@ -1,0 +1,6 @@
+environment: local
+database_url: ${ENV:AGENT_PLATFORM_DATABASE_URL}
+redis_url: ${ENV:AGENT_PLATFORM_REDIS_URL}
+model_provider: fake
+auth_mode: development
+

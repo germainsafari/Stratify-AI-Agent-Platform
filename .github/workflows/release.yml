@@ -1,0 +1,91 @@
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy the reviewed image to the protected development environment
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment: development
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: aws-actions/amazon-ecr-login@v2
+      - name: Build and push immutable image
+        id: image
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_SHA}"
+          docker build -t "${{ vars.ECR_REPOSITORY }}:${TAG}" .
+          docker push "${{ vars.ECR_REPOSITORY }}:${TAG}"
+          DIGEST=$(aws ecr describe-images \
+            --repository-name "${{ vars.ECR_REPOSITORY_NAME }}" \
+            --image-ids "imageTag=${TAG}" \
+            --query 'imageDetails[0].imageDigest' --output text)
+          echo "uri=${{ vars.ECR_REPOSITORY }}@${DIGEST}" >> "$GITHUB_OUTPUT"
+      - name: Register task revisions and run migration
+        if: inputs.deploy
+        id: tasks
+        shell: bash
+        env:
+          IMAGE: ${{ steps.image.outputs.uri }}
+        run: |
+          set -euo pipefail
+          register_task() {
+            local family="$1"
+            local current clean
+            current=$(mktemp)
+            clean=$(mktemp)
+            aws ecs describe-task-definition --task-definition "$family" \
+              --query taskDefinition --output json > "$current"
+            jq --arg image "$IMAGE" '
+              del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy)
+              | .containerDefinitions |= map(if .name == "adot-collector" then . else .image = $image end)
+            ' "$current" > "$clean"
+            aws ecs register-task-definition --cli-input-json "file://${clean}" \
+              --query 'taskDefinition.taskDefinitionArn' --output text
+          }
+
+          MIGRATION_TASK=$(register_task "${{ vars.ECS_MIGRATION_TASK_FAMILY }}")
+          TASK_ARN=$(aws ecs run-task \
+            --cluster "${{ vars.ECS_CLUSTER }}" \
+            --task-definition "$MIGRATION_TASK" \
+            --launch-type FARGATE \
+            --network-configuration "awsvpcConfiguration={subnets=[${{ vars.ECS_PRIVATE_SUBNETS }}],securityGroups=[${{ vars.ECS_SECURITY_GROUP }}],assignPublicIp=DISABLED}" \
+            --query 'tasks[0].taskArn' --output text)
+          aws ecs wait tasks-stopped --cluster "${{ vars.ECS_CLUSTER }}" --tasks "$TASK_ARN"
+          EXIT_CODE=$(aws ecs describe-tasks --cluster "${{ vars.ECS_CLUSTER }}" \
+            --tasks "$TASK_ARN" --query 'tasks[0].containers[0].exitCode' --output text)
+          test "$EXIT_CODE" = "0"
+
+          echo "api=$(register_task "${{ vars.ECS_API_TASK_FAMILY }}")" >> "$GITHUB_OUTPUT"
+          echo "worker=$(register_task "${{ vars.ECS_WORKER_TASK_FAMILY }}")" >> "$GITHUB_OUTPUT"
+          echo "support=$(register_task "${{ vars.ECS_SUPPORT_TASK_FAMILY }}")" >> "$GITHUB_OUTPUT"
+      - name: Deploy protected services
+        if: inputs.deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          aws ecs update-service --cluster "${{ vars.ECS_CLUSTER }}" \
+            --service "${{ vars.ECS_SUPPORT_SERVICE }}" \
+            --task-definition "${{ steps.tasks.outputs.support }}"
+          aws ecs update-service --cluster "${{ vars.ECS_CLUSTER }}" \
+            --service "${{ vars.ECS_WORKER_SERVICE }}" \
+            --task-definition "${{ steps.tasks.outputs.worker }}"
+          aws ecs update-service --cluster "${{ vars.ECS_CLUSTER }}" \
+            --service "${{ vars.ECS_API_SERVICE }}" \
+            --task-definition "${{ steps.tasks.outputs.api }}"
+          aws ecs wait services-stable --cluster "${{ vars.ECS_CLUSTER }}" \
+            --services "${{ vars.ECS_SUPPORT_SERVICE }}" "${{ vars.ECS_WORKER_SERVICE }}" "${{ vars.ECS_API_SERVICE }}"

@@ -1,0 +1,8 @@
+apiVersion: 1
+providers:
+  - name: Agent Platform
+    folder: Agent Platform
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards
+

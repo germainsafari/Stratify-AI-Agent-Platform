@@ -1,0 +1,10 @@
+api_version: platform.ai/v1
+kind: Policy
+metadata: {name: incident-approval-policy, version: 1.0.0}
+spec:
+  require_approval_when:
+    environment: production
+    risk: [medium, high]
+  approver_roles: [approver, platform_admin]
+  replay_protection: true
+

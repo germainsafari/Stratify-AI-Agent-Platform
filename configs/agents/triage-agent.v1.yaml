@@ -1,0 +1,18 @@
+api_version: platform.ai/v1
+kind: Agent
+metadata:
+  name: triage-agent
+  version: 1.0.0
+  description: Classifies incidents and extracts the investigation scope.
+  labels: {domain: sre, risk: read-only}
+spec:
+  framework: langgraph
+  pattern: react
+  model: {provider: fake, model_id: deterministic-triage, temperature: 0, max_output_tokens: 800}
+  prompt: {system_template: prompts/triage-system.jinja2, version: 1.0.0}
+  tools: {allow: []}
+  limits: {max_steps: 4, max_model_calls: 2, max_tool_calls: 0, timeout_seconds: 30, max_input_tokens: 8000, max_output_tokens: 2000}
+  policies: [evidence-required]
+  output_schema: IncidentClassification
+  observability: {trace_content: metadata_only, capture_tool_payloads: false}
+

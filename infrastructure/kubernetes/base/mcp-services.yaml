@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: mcp-observability}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app.kubernetes.io/component: mcp-observability}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: agent-platform, app.kubernetes.io/component: mcp-observability}}
+    spec:
+      serviceAccountName: agent-platform
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: mcp
+          image: agent-platform
+          command: [python, services/mcp-observability/server.py]
+          env: [{name: PORT, value: "8101"}]
+          ports: [{name: http, containerPort: 8101}]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: 500m, memory: 512Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: mcp-observability}
+spec:
+  selector: {app.kubernetes.io/component: mcp-observability}
+  ports: [{name: http, port: 8101, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: mcp-deployments}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app.kubernetes.io/component: mcp-deployments}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: agent-platform, app.kubernetes.io/component: mcp-deployments}}
+    spec:
+      serviceAccountName: agent-platform
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: mcp
+          image: agent-platform
+          command: [python, services/mcp-deployments/server.py]
+          env: [{name: PORT, value: "8102"}]
+          ports: [{name: http, containerPort: 8102}]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: 500m, memory: 512Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: mcp-deployments}
+spec:
+  selector: {app.kubernetes.io/component: mcp-deployments}
+  ports: [{name: http, port: 8102, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: mcp-knowledge}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app.kubernetes.io/component: mcp-knowledge}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: agent-platform, app.kubernetes.io/component: mcp-knowledge}}
+    spec:
+      serviceAccountName: agent-platform
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: mcp
+          image: agent-platform
+          command: [python, services/mcp-knowledge/server.py]
+          env: [{name: PORT, value: "8103"}]
+          ports: [{name: http, containerPort: 8103}]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: 500m, memory: 512Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: mcp-knowledge}
+spec:
+  selector: {app.kubernetes.io/component: mcp-knowledge}
+  ports: [{name: http, port: 8103, targetPort: http}]
+

@@ -1,0 +1,63 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17.6-alpine
+        env: {POSTGRES_DB: agent_platform, POSTGRES_USER: platform, POSTGRES_PASSWORD: platform}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U platform -d agent_platform"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7.4.2-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: {version: "0.8.22", enable-cache: true}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22.22.0", cache: npm, cache-dependency-path: ui/package-lock.json}
+      - run: uv sync --frozen --extra dev
+      - run: npm ci
+        working-directory: ui
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy src/agent_platform
+      - run: uv run pytest --cov=agent_platform --cov-report=xml --cov-fail-under=85
+      - run: uv run python scripts/run_evaluations.py
+      - run: uv run python scripts/verify_repo.py
+      - run: npm run lint && npm run typecheck && npm run build
+        working-directory: ui
+      - run: docker build -t enterprise-agent-platform:${{ github.sha }} .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verification-artifacts
+          path: |
+            coverage.xml
+            artifacts/evaluations
+            ui/dist
+
+  terraform:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: {terraform_version: "1.12.2"}
+      - run: terraform fmt -check -recursive infrastructure/terraform
+      - run: terraform -chdir=infrastructure/terraform/environments/dev init -backend=false
+      - run: terraform -chdir=infrastructure/terraform/environments/dev validate

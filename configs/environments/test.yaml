@@ -1,0 +1,6 @@
+environment: test
+database_url: sqlite+aiosqlite:///:memory:
+redis_url: memory://
+model_provider: fake
+auth_mode: development
+
